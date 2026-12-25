@@ -1,0 +1,496 @@
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
+import St from 'gi://St';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+Gio._promisify(Shell.Screenshot.prototype, 'screenshot', 'screenshot_finish');
+
+const UUID = 'quran-quotes@local';
+const OUT = GLib.getenv('QQ_OUT');
+const lines = [];
+
+const sleep = ms => new Promise(resolve => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+        resolve();
+        return GLib.SOURCE_REMOVE;
+    });
+});
+
+function check(name, passed, detail = '') {
+    lines.push(`${passed ? 'ok  ' : 'FAIL'} ${name}${passed ? '' : ` ${detail}`}`);
+}
+
+async function until(condition, ms = 3000) {
+    for (let waited = 0; waited < ms; waited += 50) {
+        if (condition())
+            return true;
+        // eslint-disable-next-line no-await-in-loop
+        await sleep(50);
+    }
+    return false;
+}
+
+async function shoot(name) {
+    const stream = Gio.File.new_for_path(`${OUT}/${name}.png`)
+        .replace(null, false, Gio.FileCreateFlags.NONE, null);
+    await new Shell.Screenshot().screenshot(false, stream);
+    stream.close(null);
+}
+
+function find(root, name) {
+    if (root.name === name)
+        return root;
+    for (const child of root.get_children()) {
+        const found = find(child, name);
+        if (found)
+            return found;
+    }
+    return null;
+}
+
+// What a person would see: the texts and the box of the card inside an overlay.
+function look(name) {
+    const overlay = find(Main.layoutManager.uiGroup, name) ?? find(global.window_group, name);
+    const card = overlay && find(overlay, 'quran-quotes-card');
+    if (!card?.mapped || !card.has_allocation() || !overlay.opacity)
+        return null;
+    const text = id => {
+        const label = find(card, `quran-quotes-${id}`);
+        return label.visible ? label.text : null;
+    };
+    const [x, y] = card.get_transformed_position();
+    return {
+        arabic: text('arabic'), translation: text('translation'), reference: text('reference'),
+        x, y, right: x + card.width, bottom: y + card.height,
+    };
+}
+const desktop = () => look('quran-quotes-desktop');
+const shield = () => look('quran-quotes-shield');
+const show = seen => JSON.stringify(seen);
+
+function inside(seen, area) {
+    return seen && seen.x >= area.x && seen.y >= area.y &&
+        seen.right <= area.x + area.width && seen.bottom <= area.y + area.height;
+}
+
+const top = actor => actor.get_transformed_position()[1];
+
+async function lock() {
+    Main.screenShield.lock(false);
+    // Undo the fade to black, like moving the mouse does.
+    Main.screenShield._longLightbox.lightOff();
+    Main.screenShield._shortLightbox.lightOff();
+    await until(() => shield()?.translation);
+    await sleep(1000);
+    return Main.screenShield._dialog;
+}
+
+const extension = () => Main.extensionManager.lookup(UUID).stateObj;
+
+const scenarios = {
+    async desktop(settings) {
+        const getArea = () =>
+            Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        const centered = seen => {
+            const {x, y, width, height} = getArea();
+            return Math.abs(seen.y + seen.bottom - 2 * y - height) <= 4 &&
+                Math.abs(seen.x + seen.right - 2 * x - width) <= 4;
+        };
+
+        check('a quote appears on the desktop', await until(() => desktop()?.translation));
+        // GNOME reserves the space for the top bar a moment after it starts.
+        await until(() => getArea().y > 0);
+        const area = getArea();
+        const first = desktop();
+        check('it shows Arabic, a translation and an English reference',
+            first?.arabic && /^[A-Z].* \d+:\d+$/.test(first.reference), show(first));
+        check('it stays inside the work area', inside(first, area), show(first));
+        await sleep(1000);
+        check('the first quote is in the center', centered(desktop()), show(desktop()));
+
+        // Like Dash to Panel, or any other dock that shows up later.
+        const panel = new St.Widget({
+            x: 0, y: global.screen_height - 200, width: global.screen_width, height: 200,
+        });
+        Main.layoutManager.addChrome(panel, {affectsStruts: true});
+        check('the quote moves when a panel takes up space',
+            await until(() => getArea().height < area.height && centered(desktop())),
+            `${show(desktop())} in ${JSON.stringify(getArea())}`);
+        Main.layoutManager.removeChrome(panel);
+        panel.destroy();
+        check('and moves back when the panel is gone',
+            await until(() => getArea().height === area.height && centered(desktop())),
+            show(desktop()));
+        await shoot('desktop-english');
+
+        settings.set_boolean('show-arabic', false);
+        check('the Arabic text can be turned off',
+            await until(() => desktop() && desktop().arabic === null), show(desktop()));
+        settings.set_boolean('show-arabic', true);
+
+        const margin = 32;
+        const corners = {
+            'top-left': s => s.x === area.x + margin && s.y === area.y + margin,
+            'bottom-right': s => s.right === area.x + area.width - margin &&
+                s.bottom === area.y + area.height - margin,
+        };
+        for (const [position, test] of Object.entries(corners)) {
+            settings.set_string('position', position);
+            // eslint-disable-next-line no-await-in-loop
+            check(`the quote moves to the ${position}`,
+                await until(() => desktop() && test(desktop())), show(desktop()));
+        }
+        settings.reset('position');
+
+        settings.set_double('text-size', 2);
+        await sleep(500);
+        let fitting = 0;
+        for (let i = 0; i < 25; i++) {
+            if (extension()?._quotes)
+                extension()._overlays().forEach(overlay => extension()._drawNew(overlay));
+            // eslint-disable-next-line no-await-in-loop
+            await sleep(60);
+            fitting += inside(desktop(), area) ? 1 : 0;
+        }
+        check('quotes always fit the screen at double text size', fitting === 25, `${fitting}/25`);
+        await sleep(1000);
+        await shoot('desktop-double-size');
+        settings.reset('text-size');
+
+        settings.set_boolean('show-on-desktop', false);
+        check('the desktop quote can be turned off', await until(() => !desktop()));
+        settings.set_boolean('show-on-desktop', true);
+        check('and back on', await until(() => desktop()?.translation));
+
+        Main.extensionManager.disableExtension(UUID);
+        check('disabling the extension removes everything',
+            await until(() => !find(global.stage, 'quran-quotes-desktop')));
+    },
+
+    async languages(settings) {
+        await until(() => desktop()?.translation);
+        const overlay = extension()._desktop;
+        const showAyah = (surah, ayah) => {
+            extension()._fit(overlay,
+                extension()._quotes.find(quote => quote.surah === surah && quote.ayah === ayah));
+            return until(desktop);
+        };
+
+        await showAyah(13, 28);
+        const {arabic, translation} = desktop();
+        const translations = new Set([translation]);
+        for (const [language, reference] of Object.entries({
+            indonesian: "QS. Ar-Ra'd [13]: 28",
+            malay: "Surah Ar-Ra'd 13:28",
+            french: "Sourate Ar-Ra'd, 13:28",
+            turkish: "Ra'd, 13/28",
+            bengali: 'সূরা আর-রাদ ১৩:২৮',
+            urdu: 'سورہ الرعد 13:28',
+        })) {
+            settings.set_string('language', language);
+            // eslint-disable-next-line no-await-in-loop
+            check(`switching to ${language} keeps the ayah and changes the rest`,
+                await until(() => desktop()?.reference === reference) &&
+                desktop().arabic === arabic && !translations.has(desktop().translation),
+                show(desktop()));
+            translations.add(desktop()?.translation);
+            // eslint-disable-next-line no-await-in-loop
+            await sleep(600);
+            // eslint-disable-next-line no-await-in-loop
+            await shoot(language);
+
+            const {_quotes: quotes} = extension();
+            const tooLong = quotes.filter(quote => !extension()._fit(overlay, quote));
+            check(`every selected ayah fits on the desktop in ${language}`,
+                quotes.length > 100 && !tooLong.length, show(tooLong.map(q => [q.surah, q.ayah])));
+            // eslint-disable-next-line no-await-in-loop
+            await showAyah(13, 28);
+        }
+
+        settings.set_string('language', 'indonesian');
+        await until(() => /^QS\. /.test(desktop()?.reference));
+        await showAyah(2, 255);
+        check('footnote marks are shown as published', desktop()?.translation.includes('[96]'),
+            show(desktop()));
+        await sleep(600);
+        await shoot('throne-verse');
+    },
+
+    async lock(settings) {
+        await until(() => desktop()?.translation);
+        check('nothing is on the lock screen before locking', !shield());
+
+        const dialog = await lock();
+        check('a quote appears on the lock screen', shield()?.translation);
+        await sleep(500);
+        await shoot('lock-clock');
+
+        const panelBottom = Main.layoutManager.panelBox.height;
+        const {y, bottom} = shield() ?? {};
+        // Since GNOME 51 the prompt reaches higher than the clock; before, they start together.
+        const promptTop = dialog._stack.getYAlignmentOffset
+            ? Main.layoutManager.primaryMonitor.height / 2 - 245 : top(dialog._stack);
+        check('the first quote is centered in the space above the password prompt',
+            Math.abs(y - panelBottom - (promptTop - bottom)) <= 16,
+            `${show(shield())} prompt at ${promptTop}`);
+        let clear = 0;
+        for (let i = 0; i < 25; i++) {
+            if (extension()?._quotes)
+                extension()._overlays().forEach(overlay => extension()._drawNew(overlay));
+            // eslint-disable-next-line no-await-in-loop
+            await sleep(60);
+            const seen = shield();
+            clear += seen && seen.y >= panelBottom && seen.bottom <= top(dialog._clock) ? 1 : 0;
+        }
+        check('quotes stay between the top bar and the clock', clear === 25, `${clear}/25`);
+
+        const {_quotes: quotes, _shield: overlay} = extension();
+        const fits = (quote, textSize) =>
+            overlay.setQuote(quote, {...extension()._options(overlay), textSize});
+        const long = quotes.find(quote => !fits(quote, 1) && fits(quote, 0.7));
+        extension()._quotes = [long, ...quotes.filter(q => q.translation.length < 60).slice(0, 2)];
+        let shown = 0;
+        for (let i = 0; i < 25; i++) {
+            extension()._drawNew(overlay);
+            // eslint-disable-next-line no-await-in-loop
+            await sleep(60);
+            shown += overlay.quote === long && shield()?.bottom <= top(dialog._clock) ? 1 : 0;
+        }
+        check('a long ayah gets smaller text instead of being left out', long && shown > 0, shown);
+        extension()._fit(overlay, long);
+        await sleep(600);
+        await shoot('lock-long');
+        extension()._quotes = quotes;
+
+        dialog._showPrompt();
+        await sleep(1500);
+        await shoot('lock-password');
+        check('the quote does not cover the password prompt',
+            shield()?.bottom <= top(dialog._promptBox),
+            `${show(shield())} prompt at ${top(dialog._promptBox)}`);
+
+        Main.screenShield.deactivate(false);
+        check('unlocking removes the lock screen quote', await until(() => !shield()));
+        check('the desktop quote is still there', await until(() => desktop()?.translation));
+
+        settings.set_boolean('show-on-lock-screen', false);
+        await lock();
+        check('the lock screen quote can be turned off', !shield());
+    },
+
+    async notifications() {
+        await until(() => desktop()?.translation);
+        const dialog = await lock();
+        const content = () => dialog._clock.visible ? dialog._clock : dialog._promptBox;
+        const overlaps = [];
+        const look = when => {
+            if (shield() && shield().bottom > top(content()))
+                overlaps.push(`${when}: ${shield().bottom} > ${top(content())}`);
+        };
+
+        const sources = [];
+        for (let i = 1; i <= 12; i++) {
+            const source = new MessageTray.Source({title: `App ${i}`, iconName: 'mail-unread'});
+            Main.messageTray.add(source);
+            source.addNotification(new MessageTray.Notification(
+                {source, title: `Message ${i}`, body: 'Hello'}));
+            sources.push(source);
+            // eslint-disable-next-line no-await-in-loop
+            await sleep(150);
+            look(`${i} notifications`);
+            if (i === 1)
+                check('one notification leaves room for a quote', shield()?.translation);
+            if (i === 4)
+                // eslint-disable-next-line no-await-in-loop
+                await shoot('lock-4-notifications');
+        }
+        check('the notifications are on the lock screen',
+            dialog._notificationsBox.visible && dialog._notificationsBox.height > 100);
+        await sleep(600);
+        await shoot('lock-12-notifications');
+
+        dialog._showPrompt();
+        await sleep(1000);
+        look('password prompt');
+        await shoot('lock-12-notifications-password');
+        check('the quote never covers the clock or the password prompt', !overlaps.length,
+            overlaps.join(', '));
+
+        sources.forEach(source => source.destroy());
+        check('a quote is shown when the notifications are gone',
+            await until(() => shield()?.translation && shield().bottom <= top(content())));
+    },
+
+    async menu(settings) {
+        await until(() => desktop()?.translation);
+        const indicator = Main.panel.statusArea[UUID];
+        check('there is an icon in the panel', indicator?.container.mapped && indicator.width > 0);
+        if (!indicator)
+            return;
+
+        const items = indicator.menu._getMenuItems().filter(item => item.label?.text);
+        check('the menu has the three items', show(items.map(item => item.label.text)) ===
+            show(['Next Quote', 'Copy Quote', 'Settings']),
+        show(items.map(item => item.label.text)));
+        const [next, copy, openSettings] = items;
+
+        indicator.menu.open();
+        await sleep(600);
+        await shoot('menu');
+        const right = actor => actor.get_transformed_position()[0] + actor.width;
+        for (const [item, name] of [[next, 'media-skip-forward'], [copy, 'edit-copy'],
+            [openSettings, 'preferences-system']]) {
+            const icon = item.get_children().find(
+                child => child.icon_name === `${name}-symbolic`);
+            check(`${item.label.text} has its icon at the right edge of the menu`,
+                icon?.width > 0 &&
+                icon.get_transformed_position()[0] >= right(item.label) &&
+                right(icon) <= right(item) && right(icon) > right(item) - 16,
+                icon ? `ends at ${right(icon)}, item ends at ${right(item)}` : 'no icon');
+        }
+
+        // With only two quotes to pick from, a repeat would show up quickly.
+        extension()._quotes = extension()._quotes.slice(0, 2);
+        extension()._drawNew(extension()._desktop);
+        let changes = 0;
+        for (let i = 0; i < 8; i++) {
+            // eslint-disable-next-line no-await-in-loop
+            await until(desktop);
+            const before = desktop()?.reference;
+            next.emit('activate', null);
+            // eslint-disable-next-line no-await-in-loop
+            changes += await until(() => desktop() && desktop().reference !== before) ? 1 : 0;
+        }
+        check('Next Quote always shows a different quote', changes === 8, `${changes}/8`);
+
+        const source = id => GLib.MainContext.default().find_source_by_id(id);
+        source(extension()._timer).set_ready_time(GLib.get_monotonic_time() + 5e6);
+        next.emit('activate', null);
+        const due = (source(extension()._timer).get_ready_time() - GLib.get_monotonic_time()) / 1e6;
+        check('Next Quote gives the new quote its full time', due > 1700, due);
+        await sleep(1000);
+
+        copy.emit('activate', null);
+        const copied = await new Promise(resolve => St.Clipboard.get_default().get_text(
+            St.ClipboardType.CLIPBOARD, (clipboard, text) => resolve(text)));
+        const {arabic, translation, reference} = desktop();
+        check('Copy Quote copies what is on the desktop',
+            copied === `${arabic}\n\n${translation}\n\n${reference}`, copied);
+
+        settings.set_boolean('show-on-desktop', false);
+        await until(() => !desktop());
+        check('with no quote on the desktop, there is nothing to change or copy',
+            !next.sensitive && !copy.sensitive && openSettings.sensitive);
+        indicator.menu.open();
+        await sleep(600);
+        await shoot('menu-desktop-hidden');
+        settings.set_boolean('show-on-desktop', true);
+        check('and there is when it is back', await until(() => desktop()?.translation) &&
+            next.sensitive && copy.sensitive);
+
+        indicator.menu.open();
+        await lock();
+        check('the icon and its menu are not on the lock screen',
+            !indicator.container.visible && !indicator.menu.isOpen);
+        await shoot('lock-panel');
+        Main.screenShield.deactivate(false);
+        check('the icon comes back after unlocking', await until(() => indicator.container.mapped));
+
+        Main.extensionManager.disableExtension(UUID);
+        check('disabling the extension removes the icon',
+            await until(() => !Main.panel.statusArea[UUID]));
+    },
+
+    async timer(settings) {
+        settings.set_int('interval-minutes', 3);
+        await until(() => desktop()?.translation);
+        const before = desktop()?.arabic;
+
+        // Check when the real timer is due, then make it due now instead of waiting.
+        const source = GLib.MainContext.default().find_source_by_id(extension()._timer);
+        const due = (source.get_ready_time() - GLib.get_monotonic_time()) / 1e6;
+        check('the next quote is due after the chosen interval', due > 170 && due <= 181, due);
+        check('the quote stays put before that', before && desktop().arabic === before);
+        source.set_ready_time(0);
+        check('the quote changes when the time comes',
+            before && await until(() => desktop() && desktop().arabic !== before));
+        const next = (source.get_ready_time() - GLib.get_monotonic_time()) / 1e6;
+        check('and the timer starts over', next > 170 && next <= 181, next);
+    },
+
+    async collection(settings) {
+        const [, bytes] = GLib.file_get_contents(
+            `${GLib.getenv('QQ_ROOT')}/extension/data/selected.txt`);
+        const selected = new TextDecoder().decode(bytes).replace(/#.*/g, '').match(/\d+:\d+/g);
+        const isSelected = () => selected.includes(desktop()?.reference.match(/\d+/g).join(':'));
+        const draw = async () => {
+            let count = 0;
+            for (let i = 0; i < 25; i++) {
+                extension()._drawNew(extension()._desktop);
+                // eslint-disable-next-line no-await-in-loop
+                await sleep(20);
+                // eslint-disable-next-line no-await-in-loop
+                await until(desktop);
+                count += isSelected() ? 1 : 0;
+            }
+            return count;
+        };
+
+        await until(() => desktop()?.translation);
+        const byDefault = await draw();
+        check('quotes come from the selected list by default', byDefault === 25, `${byDefault}/25`);
+
+        const before = desktop().reference;
+        settings.set_string('collection', 'whole-quran');
+        await sleep(1000);
+        check('switching to the whole Quran keeps the current ayah', desktop().reference === before);
+        const whole = await draw();
+        check('the whole Quran goes beyond the selected list', whole < 25, `${whole}/25`);
+
+        await until(() => {
+            extension()._drawNew(extension()._desktop);
+            return !isSelected();
+        });
+        settings.set_string('collection', 'selected');
+        check('switching back replaces an ayah that is not on the list',
+            await until(isSelected), show(desktop()));
+    },
+
+    async prefs() {
+        await until(() => Main.panel.statusArea[UUID]);
+        Main.panel.statusArea[UUID].menu._getMenuItems()
+            .find(item => item.label?.text === 'Settings')?.emit('activate', null);
+        check('Settings in the menu opens the settings window',
+            await until(() => global.get_window_actors().some(
+                a => a.meta_window.title === 'Quran Quotes'), 10000));
+        await sleep(2000);
+        await shoot('prefs');
+    },
+};
+
+export default class Driver extends Extension {
+    enable() {
+        if (this._started)
+            return;
+        this._started = true;
+        this._run().catch(e => check('scenario ran to the end', false, `${e.message}\n${e.stack}`))
+            .finally(() => {
+                GLib.file_set_contents(`${OUT}/result.txt`, `${lines.join('\n')}\n`);
+                global.context.terminate();
+            });
+    }
+
+    disable() {}
+
+    async _run() {
+        if (Main.layoutManager._startingUp)
+            await new Promise(resolve => Main.layoutManager.connect('startup-complete', resolve));
+        Main.overview.hide();
+        await until(() => Main.extensionManager.lookup(UUID)?.stateObj);
+        await scenarios[GLib.getenv('QQ_SCENARIO')](extension().getSettings());
+    }
+}

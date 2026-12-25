@@ -1,0 +1,8 @@
+{
+  "uuid": "quran-quotes@local",
+  "name": "Quran Quotes",
+  "description": "Shows a random ayah from the Quran on the desktop and the lock screen, with a translation in English, Indonesian, Malay, French, Turkish, Bengali or Urdu.",
+  "shell-version": ["48", "49", "50", "51"],
+  "session-modes": ["user", "unlock-dialog"],
+  "settings-schema": "org.gnome.shell.extensions.quran-quotes"
+}

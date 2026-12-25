@@ -1,0 +1,32 @@
+.quran-quotes-card {
+    spacing: 14px;
+    padding: 24px 32px;
+    color: white;
+    text-align: center;
+}
+
+.quran-quotes-on-wallpaper {
+    margin: 32px;
+    border-radius: 18px;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.quran-quotes-on-shield {
+    spacing: 8px;
+    padding: 4px 32px;
+}
+
+.quran-quotes-arabic {
+    font-family: "Amiri Quran", "KFGQPC HAFS Uthmanic Script", "Scheherazade New", "Noto Naskh Arabic", serif;
+    text-align: center;
+}
+
+.quran-quotes-translation {
+    text-align: center;
+}
+
+.quran-quotes-reference {
+    text-align: center;
+    font-weight: bold;
+    color: rgba(255, 255, 255, 0.75);
+}

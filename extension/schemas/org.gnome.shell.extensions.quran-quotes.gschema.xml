@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <enum id="org.gnome.shell.extensions.quran-quotes.language">
+    <value nick="english" value="0"/>
+    <value nick="indonesian" value="1"/>
+    <value nick="malay" value="2"/>
+    <value nick="french" value="3"/>
+    <value nick="turkish" value="4"/>
+    <value nick="bengali" value="5"/>
+    <value nick="urdu" value="6"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.quran-quotes.collection">
+    <value nick="selected" value="0"/>
+    <value nick="whole-quran" value="1"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.quran-quotes.position">
+    <value nick="top-left" value="0"/>
+    <value nick="top" value="1"/>
+    <value nick="top-right" value="2"/>
+    <value nick="left" value="3"/>
+    <value nick="center" value="4"/>
+    <value nick="right" value="5"/>
+    <value nick="bottom-left" value="6"/>
+    <value nick="bottom" value="7"/>
+    <value nick="bottom-right" value="8"/>
+  </enum>
+  <schema id="org.gnome.shell.extensions.quran-quotes" path="/org/gnome/shell/extensions/quran-quotes/">
+    <key name="language" enum="org.gnome.shell.extensions.quran-quotes.language">
+      <default>'english'</default>
+      <summary>Language of the translation</summary>
+    </key>
+    <key name="collection" enum="org.gnome.shell.extensions.quran-quotes.collection">
+      <default>'selected'</default>
+      <summary>Which ayat to pick from</summary>
+    </key>
+    <key name="show-arabic" type="b">
+      <default>true</default>
+      <summary>Show the Arabic text above the translation</summary>
+    </key>
+    <key name="interval-minutes" type="i">
+      <range min="1" max="1440"/>
+      <default>30</default>
+      <summary>Minutes between quotes</summary>
+    </key>
+    <key name="text-size" type="d">
+      <range min="0.5" max="2.0"/>
+      <default>1.0</default>
+      <summary>Text size, as a multiple of the normal size</summary>
+    </key>
+    <key name="show-on-desktop" type="b">
+      <default>true</default>
+      <summary>Show a quote on the desktop</summary>
+    </key>
+    <key name="position" enum="org.gnome.shell.extensions.quran-quotes.position">
+      <default>'center'</default>
+      <summary>Where the quote sits on the desktop</summary>
+    </key>
+    <key name="show-on-lock-screen" type="b">
+      <default>true</default>
+      <summary>Show a quote on the lock screen</summary>
+    </key>
+  </schema>
+</schemalist>
