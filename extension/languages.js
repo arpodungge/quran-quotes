@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Generated with AI for personal use.
+// Do NOT upload to extensions.gnome.org (EGO) unless you understand JavaScript
+// and can maintain this code.
+
 import {parseQuranEnc} from './parsers.js';
 import bengali from './surahNames/bengali.js';
 import english from './surahNames/english.js';
@@ -9,7 +13,7 @@ import turkish from './surahNames/turkish.js';
 import urdu from './surahNames/urdu.js';
 import {parseTanzil} from './tanzil.js';
 
-// The keys are also the values of the language setting, in the same order as in its schema.
+// The keys are also the values of the language setting.
 export const LANGUAGES = {
     english: {
         label: 'English',

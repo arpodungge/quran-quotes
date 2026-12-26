@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Generated with AI for personal use.
+// Do NOT upload to extensions.gnome.org (EGO) unless you understand JavaScript
+// and can maintain this code.
+
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
@@ -91,7 +95,10 @@ export default class QuranQuotesPreferences extends ExtensionPreferences {
                 new Adw.SwitchRow({title: 'Show on Lock Screen'})),
         ]));
         page.add(group({title: 'Sources'}, [
-            new Adw.ActionRow({title: 'Quran Text', subtitle: 'Tanzil Project, <a href="https://tanzil.net">tanzil.net</a>'}),
+            new Adw.ActionRow({
+                title: 'Quran Text',
+                subtitle: 'Tanzil Project, <a href="https://tanzil.net">tanzil.net</a>',
+            }),
             ...Object.values(LANGUAGES).map(({label, source}) =>
                 new Adw.ActionRow({title: label, subtitle: source})),
         ]));

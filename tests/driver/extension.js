@@ -42,22 +42,22 @@ async function shoot(name) {
     stream.close(null);
 }
 
-function find(root, name) {
-    if (root.name === name)
+function find(root, styleClass) {
+    if (root.has_style_class_name?.(styleClass))
         return root;
     for (const child of root.get_children()) {
-        const found = find(child, name);
+        const found = find(child, styleClass);
         if (found)
             return found;
     }
     return null;
 }
 
-// What a person would see: the texts and the box of the card inside an overlay.
-function look(name) {
-    const overlay = find(Main.layoutManager.uiGroup, name) ?? find(global.window_group, name);
-    const card = overlay && find(overlay, 'quran-quotes-card');
-    if (!card?.mapped || !card.has_allocation() || !overlay.opacity)
+// What a person would see: the texts of a quote and the box around them.
+function look(styleClass) {
+    const card = find(Main.layoutManager.uiGroup, styleClass) ??
+        find(global.window_group, styleClass);
+    if (!card?.mapped || !card.has_allocation() || !card.get_paint_opacity())
         return null;
     const text = id => {
         const label = find(card, `quran-quotes-${id}`);
@@ -69,9 +69,9 @@ function look(name) {
         x, y, right: x + card.width, bottom: y + card.height,
     };
 }
-const desktop = () => look('quran-quotes-desktop');
-const shield = () => look('quran-quotes-shield');
-const inMenu = () => look('quran-quotes-menu');
+const desktop = () => look('quran-quotes-on-wallpaper');
+const shield = () => look('quran-quotes-on-shield');
+const inMenu = () => look('quran-quotes-in-menu');
 const show = seen => JSON.stringify(seen);
 
 function inside(seen, area) {
@@ -202,7 +202,7 @@ const scenarios = {
 
         Main.extensionManager.disableExtension(UUID);
         check('disabling the extension removes everything',
-            await until(() => !find(global.stage, 'quran-quotes-desktop')));
+            await until(() => !find(global.stage, 'quran-quotes-on-wallpaper')));
     },
 
     async languages(settings) {
@@ -285,8 +285,8 @@ const scenarios = {
         check('quotes stay between the top bar and the clock', clear === 25, `${clear}/25`);
 
         const {_quotes: quotes, _shield: overlay} = extension();
-        const fits = (quote, textSize) =>
-            overlay.setQuote(quote, {...extension()._options(overlay), textSize});
+        const fits = (quote, textSize) => overlay.setQuote(quote,
+            {language: 'english', showArabic: true, textSize, xAlign: Clutter.ActorAlign.CENTER, yAlign: 0.5});
         const long = quotes.find(quote => !fits(quote, 1) && fits(quote, 0.7));
         extension()._quotes = [long, ...quotes.filter(q => q.translation.length < 60).slice(0, 2)];
         let shown = 0;
@@ -536,6 +536,16 @@ const scenarios = {
         await showAyah(94, 5);
         await shoot('menu-short');
         check('a short ayah needs no scrolling', hidden() <= 0, hidden());
+    },
+
+    // GNOME does not disable extensions when it shuts down. It destroys the panel, and the work
+    // area can still change after that. The errors would be in the log, see test-shell.sh.
+    async shutdown() {
+        await until(() => desktop()?.translation);
+        Main.panel.statusArea[UUID].destroy();
+        global.display.emit('workareas-changed');
+        await sleep(300);
+        check('the panel is gone', !Main.panel.statusArea[UUID]);
     },
 
     async timer(settings) {

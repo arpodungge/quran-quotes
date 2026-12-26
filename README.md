@@ -35,7 +35,8 @@ desktop. The desktop and lock screen can be turned off separately.
 
 A long ayah gets smaller text if it needs that to fit, down to 70% of the size you chose. If
 it still does not fit, a shorter one is shown. This happens mostly on the lock screen, where
-the space above the clock is small.
+the space above the clock is small. On a very low screen there may be no room at all: on GNOME 51,
+a 1080p screen at 200% scaling shows no quote on the lock screen.
 
 A number like `[96]` in an Indonesian or Bengali ayah, and in English in the store version, is a
 footnote mark. It is part of the
@@ -103,7 +104,8 @@ card at once can hang it, and your desktop with it.
 QuranEnc allows republishing if the text is not changed, the publisher, QuranEnc.com and the
 version number are named, and the text is kept up to date. To update one, download its XML file
 from `https://quranenc.com/en/browse/` followed by the name above, save it in `extension/data`,
-and change the version number here, in `extension/languages.js` and in `store/languages.js`.
+and change the version number here, in `extension/languages.js`, in `store/languages.js` and in
+`store/data/LICENSES.txt`. That last file goes into the store version, with these terms.
 
 ## Licence
 

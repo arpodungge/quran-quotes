@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Generated with AI for personal use.
+// Do NOT upload to extensions.gnome.org (EGO) unless you understand JavaScript
+// and can maintain this code.
+
 // French: article titles from French Wikipedia's list of surahs, with the spelling made even.
 export default [
     'Al-Fatiha', 'Al-Baqara', 'Al-Imran', "An-Nisa'", "Al-Ma'ida", "Al-An'am", "Al-A'raf",

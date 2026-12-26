@@ -11,7 +11,7 @@ const load = name => import(extensionDir.get_child(name).get_uri());
 
 const {LANGUAGES} = await load('languages.js');
 const {parseArabic, parseQuranEnc, parseSelection} = await load('parsers.js');
-const {formatQuote, formatReference, loadQuotes, pickFitting, pickQuote} = await load('quotes.js');
+const {formatQuote, formatReference, loadQuotes, pickFitting, pickRandom} = await load('quotes.js');
 
 let failures = 0;
 async function test(name, fn) {
@@ -62,7 +62,7 @@ await test('QuranEnc parser keeps the text as published, with its footnote marks
 for (const language of Object.keys(LANGUAGES)) {
     // eslint-disable-next-line no-await-in-loop
     await test(`${language}: every one of the 6236 ayat has Arabic and a translation`, async () => {
-        const quotes = await loadQuotes(dataDir, language, 'whole-quran');
+        const quotes = await loadQuotes(dataDir, language, 'whole-quran', null);
         equal(quotes.length, 6236);
         equal(quotes.filter(q => !q.arabic || !q.translation), []);
         equal(new Set(quotes.map(q => q.surah)).size, 114);
@@ -81,7 +81,7 @@ const easeAfterHardship = {
 for (const language of Object.keys(LANGUAGES)) {
     // eslint-disable-next-line no-await-in-loop
     await test(`${language}: 94:6 has the right Arabic and translation`, async () => {
-        const quotes = await loadQuotes(dataDir, language, 'whole-quran');
+        const quotes = await loadQuotes(dataDir, language, 'whole-quran', null);
         const {arabic, translation} = quotes.find(q => q.surah === 94 && q.ayah === 6);
         equal(translation.normalize('NFC'), easeAfterHardship[language].normalize('NFC'));
         equal(arabic.normalize('NFC'), 'إِنَّ مَعَ ٱلْعُسْرِ يُسْرًا'.normalize('NFC'));
@@ -103,30 +103,21 @@ await test('the selected list has no duplicates', () => {
 for (const language of Object.keys(LANGUAGES)) {
     // eslint-disable-next-line no-await-in-loop
     await test(`${language}: the selected collection is exactly the selected list`, async () => {
-        const quotes = await loadQuotes(dataDir, language, 'selected');
+        const quotes = await loadQuotes(dataDir, language, 'selected', null);
         equal(quotes.map(q => `${q.surah}:${q.ayah}`).sort(), [...selection].sort());
     });
 }
 
-await test('pickQuote can return the first and the last eligible quote', () => {
+await test('pickRandom returns every quote now and then', () => {
     const quotes = [quote(5, 1), quote(5, 2), quote(5, 3)];
-    equal(pickQuote(quotes, 10, () => 0).ayah, 1);
-    equal(pickQuote(quotes, 10, () => 0.9999).ayah, 3);
-});
-
-await test('pickQuote never returns a quote over the length limit', () => {
-    const quotes = [quote(50, 1), quote(5, 2), quote(50, 3)];
-    for (const r of [0, 0.5, 0.9999])
-        equal(pickQuote(quotes, 10, () => r).ayah, 2);
-});
-
-await test('pickQuote returns null when nothing is short enough', () => {
-    equal(pickQuote([quote(50)], 10), null);
+    const picked = new Set(Array.from({length: 1000}, () => pickRandom(quotes).ayah));
+    equal([...picked].sort(), [1, 2, 3]);
 });
 
 await test('pickFitting moves to shorter quotes until one fits', () => {
     const quotes = [quote(500, 1), quote(40, 2)];
-    equal(pickFitting(quotes, q => q.translation.length < 100, () => 0).ayah, 2);
+    for (let i = 0; i < 100; i++)
+        equal(pickFitting(quotes, q => q.translation.length < 100).ayah, 2);
 });
 
 await test('pickFitting can return any quote that fits, however long or short', () => {

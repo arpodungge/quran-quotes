@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Generated with AI for personal use.
+// Do NOT upload to extensions.gnome.org (EGO) unless you understand JavaScript
+// and can maintain this code.
+
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
@@ -6,33 +10,19 @@ import St from 'gi://St';
 
 import {formatReference} from './quotes.js';
 
-/**
- * The texts of a quote, below each other: Arabic, translation and reference.
- */
+// The texts of a quote, below each other: Arabic, translation and reference.
 export const QuoteBox = GObject.registerClass(
-class QuranQuoteBox extends St.BoxLayout {
+class QuoteBox extends St.BoxLayout {
     constructor(params) {
-        super({
-            name: 'quran-quotes-card',
-            orientation: Clutter.Orientation.VERTICAL,
-            ...params,
-        });
-        this.arabic = this._addLabel('arabic');
-        this.translation = this._addLabel('translation');
-        this.reference = this._addLabel('reference');
+        super({orientation: Clutter.Orientation.VERTICAL, ...params});
+        this.arabic = this._addLabel('quran-quotes-arabic');
+        this.translation = this._addLabel('quran-quotes-translation');
+        this.reference = this._addLabel('quran-quotes-reference');
     }
 
-    _addLabel(id) {
-        const label = new St.Label({
-            name: `quran-quotes-${id}`,
-            style_class: `quran-quotes-${id}`,
-        });
-        label.clutter_text.set({
-            line_wrap: true,
-            line_wrap_mode: Pango.WrapMode.WORD,
-            line_alignment: Pango.Alignment.CENTER,
-            ellipsize: Pango.EllipsizeMode.NONE,
-        });
+    _addLabel(styleClass) {
+        const label = new St.Label({style_class: styleClass});
+        label.clutter_text.set({line_wrap: true, ellipsize: Pango.EllipsizeMode.NONE});
         this.add_child(label);
         return label;
     }

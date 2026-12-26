@@ -18,6 +18,14 @@ check "it is within the site's 5 MB limit ($unpacked bytes unpacked)" '[ "$unpac
 check 'the zip has the same files as build/store' \
     '[ "$(unzip -Z1 "$zip" | grep -v "/$" | sort)" = "$(cd build/store && find . -type f -printf "%P\n" | sort)" ]'
 check 'it has the licence' '[ -s build/store/LICENSE ]'
+check 'it has the terms of the texts, with the versions that are in the files' \
+    '(for f in english_saheeh indonesian_affairs; do
+        version=$(sed -n "s/.*<updated_at>.*(v\([0-9.]*\)-xml.*/\1/p" build/store/data/$f.xml)
+        [ -n "$version" ] && grep -q "^$f.xml.*version $version" build/store/data/LICENSES.txt || exit 1; done
+        grep -q "^quran-uthmani.xml" build/store/data/LICENSES.txt)'
+check 'it does not mention tools that are not in it' '! grep -rlE "tools/|tests/" build/store'
+check 'disable() starts by explaining the use of the lock screen' \
+    'grep -A1 "^    disable() {" build/store/extension.js | grep -q "// .*unlock-dialog"'
 check 'it has an ID of its own' '[[ "$(key uuid)" == *@*.github.io ]]'
 check 'it links to the project page' '[[ "$(key url)" == https://github.com/* ]]'
 check 'it says that it uses the clipboard' '[[ "$(key description)" == *clipboard* ]]'

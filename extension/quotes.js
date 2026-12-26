@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Generated with AI for personal use.
+// Do NOT upload to extensions.gnome.org (EGO) unless you understand JavaScript
+// and can maintain this code.
+
 import Gio from 'gi://Gio';
 
 import {LANGUAGES} from './languages.js';
@@ -11,13 +15,8 @@ const MIN_LENGTH = 40;
 const ARABIC_FILE = 'quran-uthmani.xml';
 const SELECTION_FILE = 'selected.txt';
 
-/**
- * @param {Gio.File} dataDir
- * @param {string} language a key of LANGUAGES
- * @param {string} collection 'selected' or 'whole-quran'
- * @param {?Gio.Cancellable} cancellable
- */
-export async function loadQuotes(dataDir, language, collection, cancellable = null) {
+// The language is a key of LANGUAGES, and the collection is 'selected' or 'whole-quran'.
+export async function loadQuotes(dataDir, language, collection, cancellable) {
     const read = async name => {
         const [bytes] = await dataDir.get_child(name).load_contents_async(cancellable);
         return new TextDecoder().decode(bytes);
@@ -37,19 +36,17 @@ export async function loadQuotes(dataDir, language, collection, cancellable = nu
 }
 
 const lengthOf = ({arabic, translation}) => Math.max(arabic.length, translation.length);
+const upToLength = (quotes, maxLength) => quotes.filter(quote => lengthOf(quote) <= maxLength);
 
-export function pickQuote(quotes, maxLength, random = Math.random) {
-    const eligible = quotes.filter(quote => lengthOf(quote) <= maxLength);
-    return eligible[Math.floor(random() * eligible.length)] ?? null;
+export function pickRandom(quotes) {
+    return quotes[Math.floor(Math.random() * quotes.length)];
 }
 
-/**
- * Pick a random quote that `fits` accepts, trying shorter ones each time it refuses.
- */
-export function pickFitting(quotes, fits, random = Math.random) {
+// Pick a random quote that fits() accepts, trying shorter ones each time it refuses.
+export function pickFitting(quotes, fits) {
     let maxLength = Math.max(...quotes.map(lengthOf));
     do {
-        const quote = pickQuote(quotes, maxLength, random);
+        const quote = pickRandom(upToLength(quotes, maxLength));
         if (quote && fits(quote))
             return quote;
         maxLength *= 0.75;

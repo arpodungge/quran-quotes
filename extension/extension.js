@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Generated with AI for personal use.
+// Do NOT upload to extensions.gnome.org (EGO) unless you understand JavaScript
+// and can maintain this code.
+
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {QuoteIndicator} from './indicator.js';
 import {QuoteOverlay} from './overlay.js';
-import {formatQuote, loadQuotes, pickFitting} from './quotes.js';
+import {formatQuote, loadQuotes, pickFitting, pickRandom} from './quotes.js';
 
 const {START, CENTER, END} = Clutter.ActorAlign;
 
@@ -29,21 +34,18 @@ const POSITIONS = {
 // There is little room above the clock, so a long ayah may need smaller text there.
 const SHRINK_STEPS = [1, 0.85, 0.7];
 
-// Since GNOME 51 the password prompt has a fixed place around the center of the screen.
-// This is how far it reaches up from there.
+// Since GNOME 51 the password prompt has a fixed place around the center of the screen. This is
+// how far it reaches up from there, with some space to spare. It is a fixed number because the
+// prompt does not exist yet when the quote is drawn.
 const PROMPT_REACH = 245;
 
 // Space between the quote and the clock before GNOME 51.
 const CLOCK_GAP = 12;
 
-/**
- * Before GNOME 51, the clock and the password prompt move up to make room for notifications.
- *
- * @returns {?Clutter.Actor} the actor that holds both, or null if they don't move
- */
+// Before GNOME 51, the clock and the password prompt move up to make room for notifications.
+// Returns the actor that holds both, or null if they don't move.
 function getMovingContent() {
-    const content = Main.screenShield?._dialog?._stack;
-    return content && !content.getYAlignmentOffset ? content : null;
+    return parseInt(PACKAGE_VERSION) < 51 ? Main.screenShield._dialog._stack : null;
 }
 
 function getContentTop(monitor, scaleFactor) {
@@ -71,10 +73,12 @@ export default class QuranQuotesExtension extends Extension {
         });
         this._indicator = new QuoteIndicator(this.metadata.name, icon, {
             showNext: () => {
-                // Without fading out first, so that the menu answers a click right away.
-                for (const overlay of this._overlays()) {
-                    overlay.hideNow();
-                    this._drawNew(overlay);
+                if (this._desktop) {
+                    // Without fading out first, so that the menu answers a click right away.
+                    this._desktop.hideNow();
+                    this._drawNew(this._desktop);
+                } else {
+                    this._drawNewInMenu();
                 }
                 // Give the new quote its full time.
                 this._startTimer();
@@ -95,21 +99,25 @@ export default class QuranQuotesExtension extends Extension {
             'changed::interval-minutes', () => this._startTimer(),
             this);
         Main.sessionMode.connectObject('updated', () => this._sync(), this);
-        Main.layoutManager.connectObject('monitors-changed', () => this._redrawAll(), this);
-        global.display.connectObject('workareas-changed', () => this._redrawAll(), this);
+        // GNOME does not disable extensions when it shuts down, but the screen can still change
+        // then. Bound to the indicator, these signals stop when GNOME removes it.
+        Main.layoutManager.connectObject(
+            'monitors-changed', () => this._redrawAll(), this._indicator);
+        global.display.connectObject(
+            'workareas-changed', () => this._redrawAll(), this._indicator);
 
         this._sync();
         this._load();
         this._startTimer();
     }
 
-    // The unlock-dialog session mode is used because this extension draws a quote on the lock
-    // screen. It listens to no keys there, and hides its panel icon.
     disable() {
+        // The unlock-dialog session mode is used because this extension draws a quote on the
+        // lock screen. It listens to no keys there, and hides its panel icon.
         this._settings.disconnectObject(this);
         Main.sessionMode.disconnectObject(this);
-        Main.layoutManager.disconnectObject(this);
-        global.display.disconnectObject(this);
+        Main.layoutManager.disconnectObject(this._indicator);
+        global.display.disconnectObject(this._indicator);
 
         this._cancellable?.cancel();
         this._cancellable = null;
@@ -156,7 +164,7 @@ export default class QuranQuotesExtension extends Extension {
             GLib.source_remove(this._timer);
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT,
             this._settings.get_int('interval-minutes') * 60, () => {
-                this.showNextQuotes();
+                this._showNextQuotes();
                 return GLib.SOURCE_CONTINUE;
             });
     }
@@ -164,14 +172,14 @@ export default class QuranQuotesExtension extends Extension {
     // Create and remove the overlays to match the current screen and the settings.
     _sync() {
         // GNOME only hides its own icons on the lock screen.
-        this._indicator.setShown(!Main.sessionMode.isLocked);
+        this._indicator.container.visible = !Main.sessionMode.isLocked;
 
         if (!this._quotes.length)
             return;
 
         const onDesktop = this._settings.get_boolean('show-on-desktop');
         if (onDesktop && !this._desktop) {
-            this._desktop = new QuoteOverlay('quran-quotes-desktop', 'quran-quotes-on-wallpaper',
+            this._desktop = new QuoteOverlay('quran-quotes-on-wallpaper',
                 (monitor, area) => area.height);
             Main.layoutManager._backgroundGroup.add_child(this._desktop);
             this._drawNew(this._desktop);
@@ -183,8 +191,7 @@ export default class QuranQuotesExtension extends Extension {
         const onShield = Main.sessionMode.isLocked &&
             this._settings.get_boolean('show-on-lock-screen');
         if (onShield && !this._shield) {
-            this._shield = new QuoteOverlay('quran-quotes-shield', 'quran-quotes-on-shield',
-                heightAboveContent);
+            this._shield = new QuoteOverlay('quran-quotes-on-shield', heightAboveContent);
             Main.layoutManager.screenShieldGroup.add_child(this._shield);
             getMovingContent()?.connectObject(
                 'notify::allocation', () => this._queueRefit(), this._shield);
@@ -195,14 +202,15 @@ export default class QuranQuotesExtension extends Extension {
         }
     }
 
-    // The menu shows the quote on the desktop, and has one of its own if there is none.
     _overlays() {
-        return [this._desktop ?? this._indicator, this._shield].filter(overlay => overlay);
+        return [this._desktop, this._shield].filter(overlay => overlay);
     }
 
-    showNextQuotes() {
+    _showNextQuotes() {
         for (const overlay of this._overlays())
             overlay.fadeOut(() => this._drawNew(overlay));
+        if (!this._desktop)
+            this._drawNewInMenu();
     }
 
     // Copy the quote in the menu, the way it is shown there.
@@ -210,7 +218,7 @@ export default class QuranQuotesExtension extends Extension {
         if (!this._indicator.quote)
             return;
         St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD,
-            formatQuote(this._indicator.quote, this._options(this._indicator)));
+            formatQuote(this._indicator.quote, this._textOptions()));
     }
 
     // The clock moved. Wait until the layout is done before fitting the quote again.
@@ -233,37 +241,57 @@ export default class QuranQuotesExtension extends Extension {
 
     // Draw again after a change, keeping the same ayah if it still fits.
     _redraw(overlay) {
-        const {surah, ayah} = overlay.quote ?? {};
-        const same = this._quotes.find(q => q.surah === surah && q.ayah === ayah);
+        const same = this._findAgain(overlay.quote);
         if (same && this._fit(overlay, same))
             overlay.fadeIn();
         else
             this._drawNew(overlay);
     }
 
+    // The menu shows the quote on the desktop, see _fit(). If there is none, it has its own.
+    _drawNewInMenu() {
+        const quote = pickRandom(this._quotes.filter(q => q !== this._indicator.quote));
+        if (quote)
+            this._indicator.setQuote(quote, this._textOptions());
+    }
+
+    _redrawMenu() {
+        const same = this._findAgain(this._indicator.quote);
+        if (same)
+            this._indicator.setQuote(same, this._textOptions());
+        else
+            this._drawNewInMenu();
+    }
+
     _redrawAll() {
         this._overlays().forEach(overlay => this._redraw(overlay));
+        if (!this._desktop)
+            this._redrawMenu();
+    }
+
+    // The same ayah in the quotes that are loaded now, for example in another language.
+    _findAgain(quote) {
+        return this._quotes.find(q => q.surah === quote?.surah && q.ayah === quote?.ayah);
     }
 
     // Put a quote in the overlay, with smaller text if needed. Returns whether it fits.
     _fit(overlay, quote) {
-        const options = this._options(overlay);
-        if (overlay === this._desktop)
-            this._indicator.setQuote(quote, options);
-        return SHRINK_STEPS.some(shrink =>
-            overlay.setQuote(quote, {...options, textSize: options.textSize * shrink}));
+        const textOptions = this._textOptions();
+        const textSize = this._settings.get_double('text-size');
+        let position = 'center';
+        if (overlay === this._desktop) {
+            position = this._settings.get_string('position');
+            this._indicator.setQuote(quote, textOptions);
+        }
+        const [xAlign, yAlign] = POSITIONS[position];
+        return SHRINK_STEPS.some(shrink => overlay.setQuote(quote,
+            {...textOptions, textSize: textSize * shrink, xAlign, yAlign}));
     }
 
-    _options(overlay) {
-        const [xAlign, yAlign] = overlay === this._desktop
-            ? POSITIONS[this._settings.get_string('position')]
-            : POSITIONS['center'];
+    _textOptions() {
         return {
             language: this._language,
             showArabic: this._settings.get_boolean('show-arabic'),
-            textSize: this._settings.get_double('text-size'),
-            xAlign,
-            yAlign,
         };
     }
 }

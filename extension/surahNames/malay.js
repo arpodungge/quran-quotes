@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Generated with AI for personal use.
+// Do NOT upload to extensions.gnome.org (EGO) unless you understand JavaScript
+// and can maintain this code.
+
 // Malay: the list in the Malay Wikipedia article "Surah Quran".
 export default [
     'Al-Fatihah', 'Al-Baqarah', "Ali 'Imran", "An-Nisaa'", "Al-Maa'idah", "Al-An'aam",

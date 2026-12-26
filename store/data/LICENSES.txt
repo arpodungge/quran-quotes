@@ -1,0 +1,28 @@
+The Quran text and its translations in this folder are not under the licence of the code. They
+stay under the terms of their publishers, and are included exactly as published.
+
+quran-uthmani.xml: Quran text, Uthmani, version 1.1
+    Publisher: Tanzil Project, https://tanzil.net
+    Licence: Creative Commons Attribution 3.0. The full notice is at the top of the file.
+
+english_saheeh.xml: English translation, version 1.1.2
+    Publisher: Saheeh International
+    Source: https://quranenc.com/en/browse/english_saheeh
+
+indonesian_affairs.xml: Indonesian translation, version 1.0.1
+    Publisher: Indonesian Ministry of Religious Affairs
+    Source: https://quranenc.com/en/browse/indonesian_affairs
+
+QuranEnc.com gives this permission for its translations, under "Terms and Policies" on the pages
+above (read on 2026-12-26):
+
+    Contents of the translations can be downloaded and re-published, with the following terms and
+    conditions:
+    - No modification, addition, or deletion of the content.
+    - Clearly referring to the publisher and the source (QuranEnc.com).
+    - Mentioning the version number when re-publishing the translation.
+    - Notifying the source (QuranEnc.com) of any note on the translation.
+    - Updating the translation according to the latest version issued from the source
+      (QuranEnc.com).
+    - Inappropriate advertisements must not be included when displaying translations of the
+      meanings of the Noble Quran.

@@ -16,17 +16,7 @@
     padding: 4px 32px;
 }
 
-.quran-quotes-arabic {
-    font-family: "Amiri Quran", "KFGQPC HAFS Uthmanic Script", "Scheherazade New", "Noto Naskh Arabic", serif;
-    text-align: center;
-}
-
-.quran-quotes-translation {
-    text-align: center;
-}
-
 .quran-quotes-reference {
-    text-align: center;
     font-weight: bold;
 }
 
@@ -42,6 +32,7 @@
 .quran-quotes-in-menu {
     spacing: 10px;
     padding: 12px 18px 4px;
+    text-align: center;
 }
 
 .quran-quotes-in-menu .quran-quotes-arabic {

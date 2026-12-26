@@ -10,7 +10,7 @@ const dataDir = Gio.File.new_for_uri(import.meta.url)
     .get_parent().get_parent().resolve_relative_path('extension/data');
 const {english, ...others} = Object.fromEntries(await Promise.all(
     Object.keys(LANGUAGES).map(async language => {
-        const quotes = await loadQuotes(dataDir, language, 'selected');
+        const quotes = await loadQuotes(dataDir, language, 'selected', null);
         return [language, new Map(quotes.map(q => [`${q.surah}:${q.ayah}`, q]))];
     })));
 

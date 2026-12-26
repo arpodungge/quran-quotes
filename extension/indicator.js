@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Generated with AI for personal use.
+// Do NOT upload to extensions.gnome.org (EGO) unless you understand JavaScript
+// and can maintain this code.
+
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
@@ -8,12 +12,29 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {QuoteBox} from './quoteBox.js';
 
-/**
- * The icon in the panel, with its menu. The menu shows a quote, and like the overlays it has
- * setQuote(), fadeIn(), fadeOut() and hideNow().
- */
+// 'Next Quote' leaves the menu open, so that the new quote can be read there. GNOME closes the
+// menu when an item emits its 'activate' signal, so this one calls back without it.
+const NextQuoteItem = GObject.registerClass(
+class NextQuoteItem extends PopupMenu.PopupMenuItem {
+    constructor(callback) {
+        super('Next Quote');
+        this._callback = callback;
+    }
+
+    activate() {
+        this._callback();
+    }
+});
+
+// Like GNOME's own menu items with an icon, but with the icon on the right.
+function addIcon(item, iconName) {
+    item.label.x_expand = true;
+    item.add_child(new St.Icon({icon_name: iconName, style_class: 'popup-menu-icon'}));
+}
+
+// The icon in the panel, with its menu.
 export const QuoteIndicator = GObject.registerClass(
-class QuranQuoteIndicator extends PanelMenu.Button {
+class QuoteIndicator extends PanelMenu.Button {
     constructor(name, icon, {showNext, copy, openSettings}) {
         super(0.5, name);
         this.add_child(new St.Icon({gicon: icon, style_class: 'system-status-icon'}));
@@ -22,7 +43,6 @@ class QuranQuoteIndicator extends PanelMenu.Button {
         this._quoteBox = new QuoteBox({style_class: 'quran-quotes-in-menu'});
         // A long ayah scrolls. It has to be reactive to get the scrolling of the mouse.
         this._quoteView = new St.ScrollView({
-            name: 'quran-quotes-menu',
             style_class: 'quran-quotes-menu',
             hscrollbar_policy: St.PolicyType.NEVER,
             reactive: true,
@@ -39,21 +59,13 @@ class QuranQuoteIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(section);
         this.menu.addMenuItem(separator);
 
-        const next = this._addAction('Next Quote', 'media-skip-forward-symbolic', showNext);
-        // Leave out the signal that closes the menu, so that the new quote can be read there.
-        next.activate = showNext;
-        this._addAction('Copy Quote', 'edit-copy-symbolic', copy);
+        const next = new NextQuoteItem(showNext);
+        this.menu.addMenuItem(next);
+        addIcon(next, 'media-skip-forward-symbolic');
+        addIcon(this.menu.addAction('Copy Quote', copy), 'edit-copy-symbolic');
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this._addAction('Settings', 'preferences-system-symbolic', openSettings);
-    }
-
-    // Like GNOME's own menu items with an icon, but with the icon on the right.
-    _addAction(label, iconName, callback) {
-        const item = this.menu.addAction(label, callback);
-        item.label.x_expand = true;
-        item.add_child(new St.Icon({icon_name: iconName, style_class: 'popup-menu-icon'}));
-        return item;
+        addIcon(this.menu.addAction('Settings', openSettings), 'preferences-system-symbolic');
     }
 
     // Keep the actions next to the panel and the quote behind them. Otherwise 'Next Quote' moves
@@ -69,31 +81,11 @@ class QuranQuoteIndicator extends PanelMenu.Button {
         }
     }
 
-    /**
-     * @returns {boolean} whether the quote fits, which is always so because it can scroll
-     */
     setQuote(quote, options) {
         if (quote !== this.quote)
             this._quoteView.vadjustment.value = 0;
         this.quote = quote;
         this._quoteBox.setQuote(quote, options);
         this._quoteView.show();
-        return true;
-    }
-
-    fadeIn() {}
-
-    fadeOut(onComplete) {
-        onComplete();
-    }
-
-    hideNow() {
-        this._quoteView.hide();
-    }
-
-    setShown(shown) {
-        if (!shown)
-            this.menu.close();
-        this.container.visible = shown;
     }
 });

@@ -14,7 +14,7 @@ uuid=$(sed -n 's/.*"uuid": "\(.*\)".*/\1/p' "$extension/metadata.json")
 results=${QQ_RESULTS:-$(mktemp -d)}
 size=${QQ_SIZE:-1920x1080}
 scenarios=("$@")
-[ $# -gt 0 ] || scenarios=(desktop languages lock notifications menu menu-long timer collection prefs)
+[ $# -gt 0 ] || scenarios=(desktop languages lock notifications menu menu-long shutdown timer collection prefs)
 
 run_scenario() {
     local name=$1 out=$results/$1
@@ -74,6 +74,9 @@ for scenario in "${scenarios[@]}"; do
     # Anything the extension itself logged as an error is a failure too.
     if grep -A8 'JS ERROR\|JS WARNING\|CRITICAL' "$results/$scenario/log.txt" | grep -F "$uuid"; then
         echo 'FAIL the extension logged errors'; status=1
+    fi
+    if grep 'St-WARNING' "$results/$scenario/log.txt" | sed 's/.*St-WARNING[^:]*: [0-9:.]* *//' | sort | uniq -c | grep .; then
+        echo 'FAIL GNOME Shell complained about a style'; status=1
     fi
 done
 echo "results in $results"

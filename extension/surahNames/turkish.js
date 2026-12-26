@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Generated with AI for personal use.
+// Do NOT upload to extensions.gnome.org (EGO) unless you understand JavaScript
+// and can maintain this code.
+
 // Turkish: the list in Turkish Wikipedia.
 export default [
     'Fatiha', 'Bakara', 'Âl-i İmrân', 'Nisa', 'Maide', "En'âm", "A'raf", 'Enfal', 'Tevbe',

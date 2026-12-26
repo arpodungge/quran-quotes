@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Generated with AI for personal use.
+// Do NOT upload to extensions.gnome.org (EGO) unless you understand JavaScript
+// and can maintain this code.
+
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -16,20 +20,13 @@ const ARABIC_SIZE = 21;
 const TRANSLATION_SIZE = 13;
 const REFERENCE_SIZE = 10.5;
 
-/**
- * A quote drawn on the primary monitor. It never takes clicks or keys.
- */
+// A quote drawn on the primary monitor. It never takes clicks or keys.
 export const QuoteOverlay = GObject.registerClass(
-class QuranQuoteOverlay extends St.Widget {
-    /**
-     * @param {string} name
-     * @param {string} styleClass
-     * @param {(monitor: object, area: object) => number} getHeight how much of the
-     *     work area, from its top edge, the quote may use
-     */
-    constructor(name, styleClass, getHeight) {
+class QuoteOverlay extends St.Widget {
+    // getHeight(monitor, area) returns how much of the work area, from its top edge, the quote
+    // may use.
+    constructor(styleClass, getHeight) {
         super({
-            name,
             opacity: 0,
             layout_manager: new Clutter.BinLayout(),
             constraints: new Layout.MonitorConstraint({primary: true, workArea: true}),
@@ -47,11 +44,8 @@ class QuranQuoteOverlay extends St.Widget {
         this.add_child(this._card);
     }
 
-    /**
-     * Put a quote on the card. The overlay must be on the stage already.
-     *
-     * @returns {boolean} whether the quote fits in the available space
-     */
+    // Put a quote on the card. The overlay must be on the stage already.
+    // Returns whether the quote fits in the available space.
     setQuote(quote, options) {
         const {textSize, xAlign, yAlign} = options;
         const monitor = Main.layoutManager.primaryMonitor;
@@ -96,7 +90,7 @@ class QuranQuoteOverlay extends St.Widget {
         this.opacity = 0;
     }
 
-    _fadeTo(opacity, onComplete = () => {}) {
+    _fadeTo(opacity, onComplete) {
         this.remove_all_transitions();
         this.ease({
             opacity,

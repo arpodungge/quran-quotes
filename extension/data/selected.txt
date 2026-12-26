@@ -1,6 +1,5 @@
 # The "Selected Ayat" collection: ayat that make sense when read on their own.
 # Write references as surah:ayah, in any order. Text after a # is a comment.
-# To read the full text of this list, run: gjs -m tools/list-selected.js
 
 # Allah
 2:115 2:163 2:186 2:255 6:59 13:11 16:128 19:65 20:14 24:35 27:62 35:2 35:15 36:82
