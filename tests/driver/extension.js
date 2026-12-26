@@ -9,7 +9,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 Gio._promisify(Shell.Screenshot.prototype, 'screenshot', 'screenshot_finish');
 
-const UUID = 'quran-quotes@local';
+const UUID = GLib.getenv('QQ_UUID');
 const OUT = GLib.getenv('QQ_OUT');
 const lines = [];
 
@@ -183,18 +183,20 @@ const scenarios = {
         await showAyah(13, 28);
         const {arabic, translation} = desktop();
         const translations = new Set([translation]);
-        for (const [language, reference] of Object.entries({
+        const [, available] = settings.settings_schema.get_key('language').get_range().recursiveUnpack();
+        const references = {
             indonesian: "QS. Ar-Ra'd [13]: 28",
             malay: "Surah Ar-Ra'd 13:28",
             french: "Sourate Ar-Ra'd, 13:28",
             turkish: "Ra'd, 13/28",
             bengali: 'সূরা আর-রাদ ১৩:২৮',
             urdu: 'سورہ الرعد 13:28',
-        })) {
+        };
+        for (const language of available.filter(name => name !== 'english')) {
             settings.set_string('language', language);
             // eslint-disable-next-line no-await-in-loop
             check(`switching to ${language} keeps the ayah and changes the rest`,
-                await until(() => desktop()?.reference === reference) &&
+                await until(() => desktop()?.reference === references[language]) &&
                 desktop().arabic === arabic && !translations.has(desktop().translation),
                 show(desktop()));
             translations.add(desktop()?.translation);

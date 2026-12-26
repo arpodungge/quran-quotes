@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -98,7 +99,8 @@ export default class QuranQuotesExtension extends Extension {
         this._startTimer();
     }
 
-    // The unlock-dialog session mode is used to show a quote on the lock screen.
+    // The unlock-dialog session mode is used because this extension draws a quote on the lock
+    // screen. It listens to no keys there, and hides its panel icon.
     disable() {
         this._settings.disconnectObject(this);
         Main.sessionMode.disconnectObject(this);

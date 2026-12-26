@@ -2,7 +2,9 @@
 // Run with: gjs -m tools/list-selected.js > selected-ayat.md
 import Gio from 'gi://Gio';
 
-import {LANGUAGES, formatReference, loadQuotes, parseSelection} from '../extension/quotes.js';
+import {LANGUAGES} from '../extension/languages.js';
+import {parseSelection} from '../extension/parsers.js';
+import {formatReference, loadQuotes} from '../extension/quotes.js';
 
 const dataDir = Gio.File.new_for_uri(import.meta.url)
     .get_parent().get_parent().resolve_relative_path('extension/data');

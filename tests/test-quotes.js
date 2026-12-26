@@ -1,14 +1,17 @@
 // Run with: gjs -m tests/test-quotes.js
+// QQ_EXTENSION=build/store tests another copy of the extension, by its folder in this project.
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import System from 'system';
 
-import {
-    LANGUAGES, formatQuote, formatReference, loadQuotes, parseArabic, parseQuranEnc,
-    parseSelection, parseTanzil, pickFitting, pickQuote,
-} from '../extension/quotes.js';
+const extensionDir = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent()
+    .resolve_relative_path(GLib.getenv('QQ_EXTENSION') ?? 'extension');
+const dataDir = extensionDir.get_child('data');
+const load = name => import(extensionDir.get_child(name).get_uri());
 
-const dataDir = Gio.File.new_for_uri(import.meta.url)
-    .get_parent().get_parent().resolve_relative_path('extension/data');
+const {LANGUAGES} = await load('languages.js');
+const {parseArabic, parseQuranEnc, parseSelection} = await load('parsers.js');
+const {formatQuote, formatReference, loadQuotes, pickFitting, pickQuote} = await load('quotes.js');
 
 let failures = 0;
 async function test(name, fn) {
@@ -39,10 +42,13 @@ await test('Arabic parser keeps the bismillah out of the first ayah', () => {
     ]);
 });
 
-await test('Tanzil parser skips comments and blank lines', () => {
-    equal([...parseTanzil('1|1|Hello | there\r\n\n# note\n1|2|Bye')],
-        [['1:1', 'Hello | there'], ['1:2', 'Bye']]);
-});
+if (extensionDir.get_child('tanzil.js').query_exists(null)) {
+    const {parseTanzil} = await load('tanzil.js');
+    await test('Tanzil parser skips comments and blank lines', () => {
+        equal([...parseTanzil('1|1|Hello | there\r\n\n# note\n1|2|Bye')],
+            [['1:1', 'Hello | there'], ['1:2', 'Bye']]);
+    });
+}
 
 await test('QuranEnc parser keeps the text as published, with its footnote marks', () => {
     const aya = (number, text, note = '') => `<aya number="${number}">\r\n<translation><![CDATA[${text}]]>` +
@@ -63,20 +69,24 @@ for (const language of Object.keys(LANGUAGES)) {
     });
 }
 
-await test('each language loads its own translation of the same ayah', async () => {
-    const find = async language =>
-        (await loadQuotes(dataDir, language, 'whole-quran')).find(q => q.surah === 94 && q.ayah === 6);
-    equal((await find('english')).translation, 'Indeed, with hardship [will be] ease.');
-    equal((await find('indonesian')).translation, 'sesungguhnya bersama kesulitan ada kemudahan.');
-    equal((await find('malay')).translation,
-        '(Sekali lagi ditegaskan): bahawa sesungguhnya tiap-tiap kesukaran disertai kemudahan.');
-    equal((await find('french')).translation, 'A côté de la difficulté est, certes, une facilité!');
-    equal((await find('turkish')).translation, 'Gerçekten, zorlukla beraber bir kolaylık daha vardır.');
-    equal((await find('bengali')).translation.normalize('NFC'),
-        'নিশ্চয় কষ্টের সাথেই রয়েছে সহজতা ও প্রশস্ততা (স্বস্তি)।'.normalize('NFC'));
-    equal((await find('urdu')).translation, '(اور) بے شک مشکل کے ساتھ آسانی ہے');
-    equal((await find('english')).arabic.normalize('NFC'), 'إِنَّ مَعَ ٱلْعُسْرِ يُسْرًا'.normalize('NFC'));
-});
+const easeAfterHardship = {
+    english: 'Indeed, with hardship [will be] ease.',
+    indonesian: 'sesungguhnya bersama kesulitan ada kemudahan.',
+    malay: '(Sekali lagi ditegaskan): bahawa sesungguhnya tiap-tiap kesukaran disertai kemudahan.',
+    french: 'A côté de la difficulté est, certes, une facilité!',
+    turkish: 'Gerçekten, zorlukla beraber bir kolaylık daha vardır.',
+    bengali: 'নিশ্চয় কষ্টের সাথেই রয়েছে সহজতা ও প্রশস্ততা (স্বস্তি)।',
+    urdu: '(اور) بے شک مشکل کے ساتھ آسانی ہے',
+};
+for (const language of Object.keys(LANGUAGES)) {
+    // eslint-disable-next-line no-await-in-loop
+    await test(`${language}: 94:6 has the right Arabic and translation`, async () => {
+        const quotes = await loadQuotes(dataDir, language, 'whole-quran');
+        const {arabic, translation} = quotes.find(q => q.surah === 94 && q.ayah === 6);
+        equal(translation.normalize('NFC'), easeAfterHardship[language].normalize('NFC'));
+        equal(arabic.normalize('NFC'), 'إِنَّ مَعَ ٱلْعُسْرِ يُسْرًا'.normalize('NFC'));
+    });
+}
 
 await test('selection parser reads references and skips comments', () => {
     equal(parseSelection('# Theme 9:9\n2:255 94:6\n\n1:5 # see 3:3\n'), ['2:255', '94:6', '1:5']);
@@ -128,21 +138,22 @@ await test('pickFitting returns null when no quote fits', () => {
     equal(pickFitting([quote(5)], () => false), null);
 });
 
-await test('references follow the convention of each language', () => {
-    equal(formatReference(2, 255, 'english'), 'Al-Baqara 2:255');
-    equal(formatReference(2, 255, 'indonesian'), 'QS. Al-Baqarah [2]: 255');
-    equal(formatReference(114, 1, 'indonesian'), 'QS. An-Nas [114]: 1');
-    equal(formatReference(2, 255, 'malay'), 'Surah Al-Baqarah 2:255');
-    equal(formatReference(114, 1, 'malay'), 'Surah An-Nas 114:1');
-    equal(formatReference(2, 255, 'french'), 'Sourate Al-Baqara, 2:255');
-    equal(formatReference(114, 1, 'french'), 'Sourate An-Nas, 114:1');
-    equal(formatReference(2, 255, 'turkish'), 'Bakara, 2/255');
-    equal(formatReference(114, 1, 'turkish'), 'Nas, 114/1');
-    equal(formatReference(2, 255, 'bengali'), 'সূরা আল-বাকারা ২:২৫৫');
-    equal(formatReference(114, 1, 'bengali'), 'সূরা আন-নাস ১১৪:১');
-    equal(formatReference(2, 255, 'urdu'), 'سورہ البقرہ 2:255');
-    equal(formatReference(114, 1, 'urdu'), 'سورہ الناس 114:1');
-});
+const references = {
+    english: ['Al-Baqara 2:255', 'An-Naas 114:1'],
+    indonesian: ['QS. Al-Baqarah [2]: 255', 'QS. An-Nas [114]: 1'],
+    malay: ['Surah Al-Baqarah 2:255', 'Surah An-Nas 114:1'],
+    french: ['Sourate Al-Baqara, 2:255', 'Sourate An-Nas, 114:1'],
+    turkish: ['Bakara, 2/255', 'Nas, 114/1'],
+    bengali: ['সূরা আল-বাকারা ২:২৫৫', 'সূরা আন-নাস ১১৪:১'],
+    urdu: ['سورہ البقرہ 2:255', 'سورہ الناس 114:1'],
+};
+for (const language of Object.keys(LANGUAGES)) {
+    // eslint-disable-next-line no-await-in-loop
+    await test(`${language}: references follow the convention of the language`, () => {
+        equal([formatReference(2, 255, language), formatReference(114, 1, language)],
+            references[language]);
+    });
+}
 
 await test('a copied quote has the Arabic, the translation and the reference', () => {
     const copied = {surah: 94, ayah: 6, arabic: 'ARABIC', translation: 'Translation.'};
@@ -153,8 +164,8 @@ await test('a copied quote has the Arabic, the translation and the reference', (
 });
 
 await test('the settings know the same languages', () => {
-    const [, schema] = dataDir.resolve_relative_path(
-        '../schemas/org.gnome.shell.extensions.quran-quotes.gschema.xml').load_contents(null);
+    const [, schema] = extensionDir.resolve_relative_path(
+        'schemas/org.gnome.shell.extensions.quran-quotes.gschema.xml').load_contents(null);
     const [languages] = new TextDecoder().decode(schema).match(/<enum id="[^"]*language">[^]*?<\/enum>/);
     equal([...languages.matchAll(/nick="([^"]+)"/g)].map(([, nick]) => nick), Object.keys(LANGUAGES));
 });

@@ -1,10 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {LANGUAGES} from './quotes.js';
+import {LANGUAGES} from './languages.js';
 
 const COLLECTIONS = [
     ['selected', 'Selected Ayat'],
@@ -90,7 +91,7 @@ export default class QuranQuotesPreferences extends ExtensionPreferences {
                 new Adw.SwitchRow({title: 'Show on Lock Screen'})),
         ]));
         page.add(group({title: 'Sources'}, [
-            new Adw.ActionRow({title: 'Quran Text', subtitle: 'Tanzil Project, tanzil.net'}),
+            new Adw.ActionRow({title: 'Quran Text', subtitle: 'Tanzil Project, <a href="https://tanzil.net">tanzil.net</a>'}),
             ...Object.values(LANGUAGES).map(({label, source}) =>
                 new Adw.ActionRow({title: label, subtitle: source})),
         ]));

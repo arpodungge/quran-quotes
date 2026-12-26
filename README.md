@@ -12,6 +12,8 @@ Works on GNOME 48, 49, 50 and 51.
 
 Then log out and back in.
 
+![A quote on the desktop, and the menu](screenshots/desktop.png)
+
 ## Menu
 
 The book icon in the panel has a menu to show the next quote, copy the quote on the desktop,
@@ -31,7 +33,8 @@ A long ayah gets smaller text if it needs that to fit, down to 70% of the size y
 it still does not fit, a shorter one is shown. This happens mostly on the lock screen, where
 the space above the clock is small.
 
-A number like `[96]` in an Indonesian or Bengali ayah is a footnote mark. It is part of the
+A number like `[96]` in an Indonesian or Bengali ayah, and in English in the store version, is a
+footnote mark. It is part of the
 published text, which may not be changed. The footnotes are in `indonesian_affairs.xml` and
 `bengali_rwwad.xml`, in `extension/data`.
 
@@ -48,12 +51,28 @@ read on their own. To change it, add or remove references, then install again.
 
     ./install.sh remove
 
+## The version for extensions.gnome.org
+
+    tools/build-store.sh
+
+This makes `build/quran-quotes@arpodungge.github.io.zip`, to upload at
+[extensions.gnome.org/upload](https://extensions.gnome.org/upload/). It has only English and
+Indonesian, because the site takes at most 5 MB and wants texts that may clearly be
+republished. The code is the same. What differs is in `store`: the ID and description, the list
+of languages, and QuranEnc's edition of the English text.
+
+It has its own ID, so it can be installed next to this version. Turn on only one of them, or you
+get two quotes.
+
 ## Tests
 
     gjs -m tests/test-quotes.js    # choosing and reading quotes
     tests/test-install.sh          # the installer, in a temporary folder
     tests/test-shell.sh            # the real screens, on your GNOME version
     tests/test-versions.sh         # the same on GNOME 48, 49 and 50, in podman containers
+    tests/test-store.sh            # builds the store version and checks the site's rules
+
+Put `QQ_EXTENSION=build/store` in front of the others to test the store version.
 
 The screen tests run apart from your own session and save screenshots. `QQ_SIZE=1366x768`
 tries another screen size. They draw on the CPU on purpose: many test shells on the graphics
@@ -75,8 +94,15 @@ card at once can hang it, and your desktop with it.
   - Indonesian: Indonesian Ministry of Religious Affairs (`indonesian_affairs`, version 1.0.1)
   - Turkish: Ali Özek and others (`turkish_shahin`, version 1.0.1)
   - Bengali: Rowwad Translation Center (`bengali_rwwad`, version 1.1.4)
+  - English, in the store version: Saheeh International (`english_saheeh`, version 1.1.2)
 
 QuranEnc allows republishing if the text is not changed, the publisher, QuranEnc.com and the
 version number are named, and the text is kept up to date. To update one, download its XML file
 from `https://quranenc.com/en/browse/` followed by the name above, save it in `extension/data`,
-and change the version number here and in `extension/quotes.js`.
+and change the version number here, in `extension/languages.js` and in `store/languages.js`.
+
+## Licence
+
+The code is under the GNU General Public License, version 2 or later: see `LICENSE`. The Quran
+text and the translations are not part of that. They stay under the terms of their publishers,
+described above.

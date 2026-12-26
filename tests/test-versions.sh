@@ -29,6 +29,7 @@ run() {
     podman run --rm --network=none --security-opt label=disable \
         -v "$root:/project:ro" -v "$out:/results" \
         -e QQ_RESULTS=/results -e QQ_JOBS="${QQ_JOBS:-2}" -e QQ_SIZE="${QQ_SIZE:-1920x1080}" \
+        -e QQ_EXTENSION="${QQ_EXTENSION:-extension}" \
         "$image" bash -c 'mkdir -p /run/systemd/seats 2>/dev/null; gnome-shell --version; /project/tests/test-shell.sh'
 }
 

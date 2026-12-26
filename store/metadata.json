@@ -1,0 +1,9 @@
+{
+  "uuid": "quran-quotes@arpodungge.github.io",
+  "name": "Quran Quotes",
+  "description": "Shows a random ayah from the Quran on the desktop and the lock screen, with an English or Indonesian translation. It works offline.\n\nQuotes come from a list of 187 ayat that make sense when read on their own, or from the whole Quran. You can choose how often the quote changes, the text size and where it is on the desktop.\n\nClipboard: \"Copy Quote\" in the panel menu puts the quote on the clipboard. The extension never reads the clipboard.\n\nQuran text: Tanzil Project, https://tanzil.net. Translations: https://quranenc.com.",
+  "shell-version": ["48", "49", "50", "51"],
+  "session-modes": ["user", "unlock-dialog"],
+  "settings-schema": "org.gnome.shell.extensions.quran-quotes",
+  "url": "https://github.com/arpodungge/quran-quotes"
+}
