@@ -28,5 +28,22 @@
 .quran-quotes-reference {
     text-align: center;
     font-weight: bold;
+}
+
+.quran-quotes-card .quran-quotes-reference {
     color: rgba(255, 255, 255, 0.75);
+}
+
+.quran-quotes-menu {
+    width: 380px;
+    max-height: 520px;
+}
+
+.quran-quotes-in-menu {
+    spacing: 10px;
+    padding: 12px 18px 4px;
+}
+
+.quran-quotes-in-menu .quran-quotes-arabic {
+    font-size: 16pt;
 }

@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 files=(
-    extension.js indicator.js overlay.js parsers.js prefs.js quotes.js stylesheet.css
+    extension.js indicator.js overlay.js parsers.js prefs.js quoteBox.js quotes.js stylesheet.css
     surahNames/english.js surahNames/indonesian.js
     data/quran-uthmani.xml data/indonesian_affairs.xml data/selected.txt
     icons/quran-quotes-symbolic.svg

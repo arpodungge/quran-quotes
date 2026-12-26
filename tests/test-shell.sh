@@ -14,7 +14,7 @@ uuid=$(sed -n 's/.*"uuid": "\(.*\)".*/\1/p' "$extension/metadata.json")
 results=${QQ_RESULTS:-$(mktemp -d)}
 size=${QQ_SIZE:-1920x1080}
 scenarios=("$@")
-[ $# -gt 0 ] || scenarios=(desktop languages lock notifications menu timer collection prefs)
+[ $# -gt 0 ] || scenarios=(desktop languages lock notifications menu menu-long timer collection prefs)
 
 run_scenario() {
     local name=$1 out=$results/$1
@@ -28,6 +28,8 @@ run_scenario() {
 	[org/gnome/shell]
 	enabled-extensions=['$uuid', 'quran-quotes-driver@local']
 	welcome-dialog-last-shown-version='99'
+	[org/gnome/desktop/interface]
+	enable-hot-corners=false
 	[org/gnome/desktop/background]
 	picture-uri='${QQ_WALLPAPER:-file:///usr/share/backgrounds/fedora-workstation/petals_light.webp}'
 	EOF

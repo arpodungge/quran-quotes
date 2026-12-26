@@ -24,7 +24,7 @@ check 'it says that it uses the clipboard' '[[ "$(key description)" == *clipboar
 check 'nothing is left of the other languages' \
     '! grep -rliE "malay|french|turkish|bengali|urdu|tanzil\.js" build/store --include=*.js --include=*.json --include=*.gschema.xml'
 check 'the code is the same as in extension/' \
-    '(for f in extension overlay indicator prefs quotes parsers; do cmp -s {extension,build/store}/$f.js || exit 1; done)'
+    '(for f in extension overlay indicator prefs quoteBox quotes parsers; do cmp -s {extension,build/store}/$f.js || exit 1; done)'
 check 'the texts are the same as in extension/' \
     '(for f in quran-uthmani.xml indonesian_affairs.xml selected.txt; do cmp -s {extension,build/store}/data/$f || exit 1; done)'
 QQ_EXTENSION=build/store gjs -m tests/test-quotes.js || failures=$((failures + 1))

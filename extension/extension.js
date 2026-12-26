@@ -69,9 +69,13 @@ export default class QuranQuotesExtension extends Extension {
         const icon = new Gio.FileIcon({
             file: this.dir.resolve_relative_path('icons/quran-quotes-symbolic.svg'),
         });
-        this._indicator = new QuoteIndicator(this.metadata.name, icon, this._settings, {
+        this._indicator = new QuoteIndicator(this.metadata.name, icon, {
             showNext: () => {
-                this.showNextQuotes();
+                // Without fading out first, so that the menu answers a click right away.
+                for (const overlay of this._overlays()) {
+                    overlay.hideNow();
+                    this._drawNew(overlay);
+                }
                 // Give the new quote its full time.
                 this._startTimer();
             },
@@ -191,8 +195,9 @@ export default class QuranQuotesExtension extends Extension {
         }
     }
 
+    // The menu shows the quote on the desktop, and has one of its own if there is none.
     _overlays() {
-        return [this._desktop, this._shield].filter(overlay => overlay);
+        return [this._desktop ?? this._indicator, this._shield].filter(overlay => overlay);
     }
 
     showNextQuotes() {
@@ -200,12 +205,12 @@ export default class QuranQuotesExtension extends Extension {
             overlay.fadeOut(() => this._drawNew(overlay));
     }
 
-    // Copy the quote on the desktop, the way it is shown there.
+    // Copy the quote in the menu, the way it is shown there.
     _copyQuote() {
-        if (!this._desktop?.quote)
+        if (!this._indicator.quote)
             return;
         St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD,
-            formatQuote(this._desktop.quote, this._options(this._desktop)));
+            formatQuote(this._indicator.quote, this._options(this._indicator)));
     }
 
     // The clock moved. Wait until the layout is done before fitting the quote again.
@@ -243,6 +248,8 @@ export default class QuranQuotesExtension extends Extension {
     // Put a quote in the overlay, with smaller text if needed. Returns whether it fits.
     _fit(overlay, quote) {
         const options = this._options(overlay);
+        if (overlay === this._desktop)
+            this._indicator.setQuote(quote, options);
         return SHRINK_STEPS.some(shrink =>
             overlay.setQuote(quote, {...options, textSize: options.textSize * shrink}));
     }

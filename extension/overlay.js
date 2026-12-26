@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
-import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {formatReference} from './quotes.js';
+import {QuoteBox} from './quoteBox.js';
 
 const FADE_TIME = 400;
 
@@ -38,35 +37,14 @@ class QuranQuoteOverlay extends St.Widget {
         this.quote = null;
         this._getHeight = getHeight;
 
-        this._card = new St.BoxLayout({
-            name: 'quran-quotes-card',
+        this._card = new QuoteBox({
             style_class: `quran-quotes-card ${styleClass}`,
-            orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
             y_expand: true,
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.START,
         });
         this.add_child(this._card);
-
-        this._arabic = this._addLabel('arabic');
-        this._translation = this._addLabel('translation');
-        this._reference = this._addLabel('reference');
-    }
-
-    _addLabel(id) {
-        const label = new St.Label({
-            name: `quran-quotes-${id}`,
-            style_class: `quran-quotes-${id}`,
-        });
-        label.clutter_text.set({
-            line_wrap: true,
-            line_wrap_mode: Pango.WrapMode.WORD,
-            line_alignment: Pango.Alignment.CENTER,
-            ellipsize: Pango.EllipsizeMode.NONE,
-        });
-        this._card.add_child(label);
-        return label;
     }
 
     /**
@@ -74,7 +52,8 @@ class QuranQuoteOverlay extends St.Widget {
      *
      * @returns {boolean} whether the quote fits in the available space
      */
-    setQuote(quote, {language, showArabic, textSize, xAlign, yAlign}) {
+    setQuote(quote, options) {
+        const {textSize, xAlign, yAlign} = options;
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor)
             return false;
@@ -82,16 +61,13 @@ class QuranQuoteOverlay extends St.Widget {
         const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
 
         this.quote = quote;
-        this._arabic.visible = showArabic;
-        this._arabic.text = quote.arabic;
-        this._translation.text = quote.translation;
-        this._reference.text = formatReference(quote.surah, quote.ayah, language);
+        this._card.setQuote(quote, options);
 
         const width = Math.min(CARD_WIDTH * textSize, area.width / scaleFactor * 0.8);
         this._card.style = `max-width: ${Math.floor(width)}px;`;
-        this._arabic.style = `font-size: ${ARABIC_SIZE * textSize}pt;`;
-        this._translation.style = `font-size: ${TRANSLATION_SIZE * textSize}pt;`;
-        this._reference.style = `font-size: ${REFERENCE_SIZE * textSize}pt;`;
+        this._card.arabic.style = `font-size: ${ARABIC_SIZE * textSize}pt;`;
+        this._card.translation.style = `font-size: ${TRANSLATION_SIZE * textSize}pt;`;
+        this._card.reference.style = `font-size: ${REFERENCE_SIZE * textSize}pt;`;
 
         // Until it is first shown, the card has no fonts or margins to measure.
         for (const actor of [this._card, ...this._card.get_children()])

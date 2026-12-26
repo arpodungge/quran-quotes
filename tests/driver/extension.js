@@ -1,3 +1,4 @@
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
@@ -70,12 +71,45 @@ function look(name) {
 }
 const desktop = () => look('quran-quotes-desktop');
 const shield = () => look('quran-quotes-shield');
+const inMenu = () => look('quran-quotes-menu');
 const show = seen => JSON.stringify(seen);
 
 function inside(seen, area) {
     return seen && seen.x >= area.x && seen.y >= area.y &&
         seen.right <= area.x + area.width && seen.bottom <= area.y + area.height;
 }
+
+const sameQuote = (a, b) => a && b &&
+    ['arabic', 'translation', 'reference'].every(part => a[part] === b[part]);
+
+// A mouse of our own, to click and scroll like a person does.
+let mouse = null;
+async function pointAt(actor) {
+    mouse ??= global.stage.get_context().get_backend().get_default_seat()
+        .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+    const [x, y] = actor.get_transformed_position();
+    mouse.notify_absolute_motion(GLib.get_monotonic_time(),
+        x + actor.width / 2, y + actor.height / 2);
+    await sleep(50);
+}
+
+async function press() {
+    for (const state of [Clutter.ButtonState.PRESSED, Clutter.ButtonState.RELEASED]) {
+        mouse.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, state);
+        // eslint-disable-next-line no-await-in-loop
+        await sleep(50);
+    }
+}
+
+async function click(actor) {
+    // Let the layout settle after a change, so that the actor is where it seems to be.
+    await sleep(150);
+    await pointAt(actor);
+    await press();
+}
+
+const readClipboard = () => new Promise(resolve => St.Clipboard.get_default().get_text(
+    St.ClipboardType.CLIPBOARD, (clipboard, text) => resolve(text)));
 
 const top = actor => actor.get_transformed_position()[1];
 
@@ -340,9 +374,16 @@ const scenarios = {
         show(items.map(item => item.label.text)));
         const [next, copy, openSettings] = items;
 
-        indicator.menu.open();
+        await click(indicator);
         await sleep(600);
         await shoot('menu');
+        check('the menu shows the quote that is on the desktop', sameQuote(inMenu(), desktop()),
+            `${show(inMenu())} and ${show(desktop())}`);
+        // The panel can be at the bottom, for example with Dash to Panel.
+        const panelAtTop = top(indicator) < global.screen_height / 2;
+        check('the items are next to the icon, and the quote is behind them', panelAtTop
+            ? inMenu()?.y >= top(openSettings) + openSettings.height
+            : inMenu()?.bottom <= top(next), show(inMenu()));
         const right = actor => actor.get_transformed_position()[0] + actor.width;
         for (const [item, name] of [[next, 'media-skip-forward'], [copy, 'edit-copy'],
             [openSettings, 'preferences-system']]) {
@@ -356,43 +397,78 @@ const scenarios = {
         }
 
         // With only two quotes to pick from, a repeat would show up quickly.
-        extension()._quotes = extension()._quotes.slice(0, 2);
+        const {_quotes: quotes} = extension();
+        // They differ in length, and the mouse stays where it is, like with quick clicks.
+        const byLength = quotes.toSorted((a, b) => a.translation.length - b.translation.length);
+        extension()._quotes = [byLength.at(0), byLength.at(-1)];
         extension()._drawNew(extension()._desktop);
+        await sleep(150);
+        await pointAt(next);
         let changes = 0;
         for (let i = 0; i < 8; i++) {
-            // eslint-disable-next-line no-await-in-loop
-            await until(desktop);
             const before = desktop()?.reference;
-            next.emit('activate', null);
             // eslint-disable-next-line no-await-in-loop
-            changes += await until(() => desktop() && desktop().reference !== before) ? 1 : 0;
+            await press();
+            // eslint-disable-next-line no-await-in-loop
+            changes += await until(() => desktop() && desktop().reference !== before &&
+                sameQuote(inMenu(), desktop())) ? 1 : 0;
         }
-        check('Next Quote always shows a different quote', changes === 8, `${changes}/8`);
+        check('Next Quote always shows a different quote, in the menu and on the desktop',
+            changes === 8, `${changes}/8`);
+        check('and keeps the menu open to read it', indicator.menu.isOpen);
+        extension()._quotes = quotes;
 
         const source = id => GLib.MainContext.default().find_source_by_id(id);
         source(extension()._timer).set_ready_time(GLib.get_monotonic_time() + 5e6);
-        next.emit('activate', null);
+        await click(next);
         const due = (source(extension()._timer).get_ready_time() - GLib.get_monotonic_time()) / 1e6;
         check('Next Quote gives the new quote its full time', due > 1700, due);
         await sleep(1000);
 
-        copy.emit('activate', null);
-        const copied = await new Promise(resolve => St.Clipboard.get_default().get_text(
-            St.ClipboardType.CLIPBOARD, (clipboard, text) => resolve(text)));
+        await click(copy);
+        const copied = await readClipboard();
         const {arabic, translation, reference} = desktop();
         check('Copy Quote copies what is on the desktop',
             copied === `${arabic}\n\n${translation}\n\n${reference}`, copied);
+        check('and closes the menu', !indicator.menu.isOpen);
+
+        indicator.menu.open();
+        settings.set_boolean('show-arabic', false);
+        check('without the Arabic text, the menu leaves it out too',
+            await until(() => inMenu() && inMenu().arabic === null), show(inMenu()));
+        settings.set_boolean('show-arabic', true);
+        settings.set_string('language', 'indonesian');
+        check('the menu follows the language',
+            await until(() => /^QS\. /.test(inMenu()?.reference) && sameQuote(inMenu(), desktop())),
+            show(inMenu()));
+        settings.set_string('language', 'english');
+        await until(() => /^[A-Z].* \d+:\d+$/.test(inMenu()?.reference));
+
+        source(extension()._timer).set_ready_time(0);
+        const old = inMenu()?.reference;
+        check('the menu changes together with the desktop when the time comes',
+            await until(() => inMenu() && inMenu().reference !== old && sameQuote(inMenu(), desktop())),
+            `${show(inMenu())} and ${show(desktop())}`);
 
         settings.set_boolean('show-on-desktop', false);
         await until(() => !desktop());
-        check('with no quote on the desktop, there is nothing to change or copy',
-            !next.sensitive && !copy.sensitive && openSettings.sensitive);
-        indicator.menu.open();
+        check('with no quote on the desktop, the menu still has one', inMenu()?.translation);
         await sleep(600);
         await shoot('menu-desktop-hidden');
+        const last = inMenu()?.reference;
+        await click(next);
+        check('and Next Quote changes it',
+            await until(() => inMenu() && inMenu().reference !== last), show(inMenu()));
+        const alone = inMenu();
+        await click(copy);
+        check('and Copy Quote copies it', await readClipboard() ===
+            `${alone?.arabic}\n\n${alone?.translation}\n\n${alone?.reference}`);
         settings.set_boolean('show-on-desktop', true);
-        check('and there is when it is back', await until(() => desktop()?.translation) &&
-            next.sensitive && copy.sensitive);
+        await until(() => desktop()?.translation);
+        indicator.menu.open();
+        check('the menu follows the desktop again when that is back',
+            await until(() => sameQuote(inMenu(), desktop())),
+            `${show(inMenu())} and ${show(desktop())}`);
 
         indicator.menu.open();
         await lock();
@@ -405,6 +481,61 @@ const scenarios = {
         Main.extensionManager.disableExtension(UUID);
         check('disabling the extension removes the icon',
             await until(() => !Main.panel.statusArea[UUID]));
+    },
+
+    // The longest ayah of the Quran, in a menu that has to stay on the screen.
+    async 'menu-long'(settings) {
+        await until(() => desktop()?.translation);
+        settings.set_boolean('show-on-desktop', false);
+        settings.set_string('collection', 'whole-quran');
+        await until(() => extension()._quotes.length === 6236);
+        const indicator = Main.panel.statusArea[UUID];
+        const {menu} = indicator;
+        const showAyah = async (surah, ayah) => {
+            extension()._quotes = all.filter(quote => quote.surah === surah && quote.ayah === ayah);
+            extension()._redrawAll();
+            await until(() => inMenu()?.reference.endsWith(` ${surah}:${ayah}`));
+            await sleep(600);
+        };
+        const {_quotes: all} = extension();
+        await click(indicator);
+        const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        const box = actor => {
+            const [x, y] = actor.get_transformed_position();
+            return {x, y, right: x + actor.width, bottom: y + actor.height};
+        };
+
+        await showAyah(2, 282);
+        await shoot('menu-long');
+        check('the menu stays on the screen with the longest ayah', inside(box(menu.actor), area),
+            show(box(menu.actor)));
+        const items = menu._getMenuItems().filter(item => item.label?.text);
+        check('and its items stay visible',
+            items.every(item => item.height > 20 && inside(box(item), area)));
+        const view = find(menu.actor, 'quran-quotes-menu');
+        const label = id => box(find(view, `quran-quotes-${id}`));
+        const hidden = () => label('reference').bottom - box(view).bottom;
+        check('the end of the ayah is out of sight at first', view && hidden() > 0);
+        if (!view)
+            return;
+        await pointAt(view);
+        for (let i = 0; i < 100 && hidden() > 0; i++) {
+            mouse.notify_discrete_scroll(GLib.get_monotonic_time(),
+                Clutter.ScrollDirection.DOWN, Clutter.ScrollSource.WHEEL);
+            // eslint-disable-next-line no-await-in-loop
+            await sleep(30);
+        }
+        await sleep(300);
+        check('the mouse wheel scrolls to the end of it', hidden() <= 0, hidden());
+        await shoot('menu-long-scrolled');
+
+        await showAyah(2, 255);
+        check('the next quote starts at its beginning', label('arabic').y >= box(view).y,
+            `${show(label('arabic'))} in ${show(box(view))}`);
+        await shoot('menu-throne-verse');
+        await showAyah(94, 5);
+        await shoot('menu-short');
+        check('a short ayah needs no scrolling', hidden() <= 0, hidden());
     },
 
     async timer(settings) {

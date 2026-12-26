@@ -16,8 +16,12 @@ Then log out and back in.
 
 ## Menu
 
-The book icon in the panel has a menu to show the next quote, copy the quote on the desktop,
-and open the settings.
+The book icon in the panel has a menu with the quote that is on the desktop. If the desktop quote
+is turned off, the menu has one of its own. A long ayah scrolls.
+
+From the menu you can show the next quote, copy the quote and open the settings. The menu stays
+open when you go to the next quote. The quote is above the menu items if your panel is at the
+bottom of the screen, and below them if it is at the top.
 
 ## Settings
 
