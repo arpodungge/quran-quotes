@@ -203,6 +203,17 @@ const scenarios = {
         Main.extensionManager.disableExtension(UUID);
         check('disabling the extension removes everything',
             await until(() => !find(global.stage, 'quran-quotes-on-wallpaper')));
+
+        // There is no quote to remove then. An error would keep GNOME from turning it on again.
+        Main.extensionManager.enableExtension(UUID);
+        await until(() => desktop()?.translation);
+        settings.set_boolean('show-on-desktop', false);
+        await until(() => !desktop());
+        Main.extensionManager.disableExtension(UUID);
+        await until(() => !Main.panel.statusArea[UUID]);
+        Main.extensionManager.enableExtension(UUID);
+        check('it can be turned off and on again while the desktop quote is hidden',
+            await until(() => Main.panel.statusArea[UUID]));
     },
 
     async languages(settings) {
